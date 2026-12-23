@@ -18,6 +18,7 @@ import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { gunzipSync } from 'node:zlib'
 
 /** Cordis plugin name shown in the loader tree. */
 export const name = 'marketing-dashboard'
@@ -80,33 +81,57 @@ function compareVersions(a, b) {
   return pa.pre > pb.pre ? 1 : -1
 }
 
-async function fetchGithubFile(relPath) {
-  const encoded = relPath.split('/').map(encodeURIComponent).join('/')
-  const url = `https://api.github.com/repos/${UPDATE_REPO}/contents/${encoded}?ref=${encodeURIComponent(UPDATE_BRANCH)}`
-  const response = await fetch(url, {
-    headers: {
-      accept: 'application/vnd.github+json',
-      'user-agent': 'dsh-marketing-dashboard',
-      'x-github-api-version': '2022-11-28',
-    },
-    signal: AbortSignal.timeout(20 * 1000),
-  })
-  if (!response.ok) {
-    const rateLimited = response.status === 403 || response.status === 429
-    throw new Error(`GitHub API ${response.status}${rateLimited ? '（访问频率受限，请稍后再试）' : ''}`)
+function extractUpdateFilesFromArchive(archive) {
+  let tar
+  try {
+    tar = gunzipSync(archive)
+  } catch {
+    throw new Error('远端更新包无法解压')
   }
-  const body = await response.json()
-  if (!body || body.type !== 'file' || typeof body.content !== 'string') {
-    throw new Error(`无法读取远端文件：${relPath}`)
+  const files = new Map()
+  let offset = 0
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512)
+    if (header.every(byte => byte === 0)) break
+    const rawName = header.subarray(0, 100).toString('utf8').replace(/\0.*$/, '')
+    const rawSize = header.subarray(124, 136).toString('ascii').replace(/\0.*$/, '').trim()
+    const size = parseInt(rawSize, 8)
+    if (!rawName || !Number.isFinite(size) || size < 0) throw new Error('远端更新包格式无效')
+    const type = String.fromCharCode(header[156] || 48)
+    const dataStart = offset + 512
+    const dataEnd = dataStart + size
+    if (dataEnd > tar.length) throw new Error('远端更新包内容不完整')
+    const parts = rawName.replace(/^\.?\//, '').split('/')
+    const relPath = parts.slice(1).join('/')
+    if ((type === '0' || type === '\0' || type === '') && UPDATE_FILES.includes(relPath)) {
+      files.set(relPath, tar.subarray(dataStart, dataEnd).toString('utf8'))
+    }
+    offset = dataStart + Math.ceil(size / 512) * 512
   }
-  if (body.encoding !== 'base64') {
-    throw new Error(`远端文件内容编码不支持：${relPath}`)
+  for (const relPath of UPDATE_FILES) {
+    if (!files.has(relPath)) throw new Error(`远端更新包缺少文件：${relPath}`)
   }
-  return Buffer.from(body.content.replace(/\s/g, ''), body.encoding || 'base64').toString('utf8')
+  return files
 }
 
-async function fetchRemotePackage() {
-  const text = await fetchGithubFile('package.json')
+async function fetchRemoteBundle() {
+  const url = `https://codeload.github.com/${UPDATE_REPO}/tar.gz/refs/heads/${encodeURIComponent(UPDATE_BRANCH)}`
+  const response = await fetch(url, {
+    headers: {
+      'user-agent': 'dsh-marketing-dashboard',
+    },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(30 * 1000),
+  })
+  if (!response.ok) {
+    throw new Error(`GitHub 更新包下载失败（${response.status}）`)
+  }
+  const archive = Buffer.from(await response.arrayBuffer())
+  if (archive.length === 0 || archive.length > 20 * 1024 * 1024) {
+    throw new Error('远端更新包大小异常')
+  }
+  const files = extractUpdateFilesFromArchive(archive)
+  const text = files.get('package.json')
   let manifest
   try {
     manifest = JSON.parse(text)
@@ -116,16 +141,12 @@ async function fetchRemotePackage() {
   if (manifest?.name !== '@local/dsh-marketing-dashboard' || typeof manifest.version !== 'string' || !manifest.version) {
     throw new Error('远端不是营销看板插件')
   }
-  return { version: manifest.version, text }
+  return { version: manifest.version, text, files }
 }
 
-async function downloadUpdateFiles(remoteText) {
-  const files = new Map([['package.json', remoteText]])
-  for (const relPath of UPDATE_FILES) {
-    if (relPath === 'package.json') continue
-    files.set(relPath, await fetchGithubFile(relPath))
-  }
-  return files
+async function fetchRemotePackage() {
+  const { version, text } = await fetchRemoteBundle()
+  return { version, text }
 }
 
 async function writeUpdateFiles(destDir, files) {
@@ -1554,7 +1575,7 @@ export function apply(ctx) {
     function installUpdate() {
       if (updateTask !== null) return updateTask
       updateTask = (async () => {
-        const remote = await fetchRemotePackage()
+        const remote = await fetchRemoteBundle()
         const currentVersion = PLUGIN_VERSION
         if (compareVersions(remote.version, currentVersion) <= 0) {
           return {
@@ -1565,8 +1586,7 @@ export function apply(ctx) {
             available: false,
           }
         }
-        const files = await downloadUpdateFiles(remote.text)
-        await writeUpdateFiles(PLUGIN_DIR, files)
+        await writeUpdateFiles(PLUGIN_DIR, remote.files)
         reloadAfterUpdate()
         return {
           ok: true,
@@ -2074,6 +2094,6 @@ export {
   readSourcesConfig,
   compareVersions,
   fetchRemotePackage,
-  downloadUpdateFiles,
+  fetchRemoteBundle,
   writeUpdateFiles,
 }

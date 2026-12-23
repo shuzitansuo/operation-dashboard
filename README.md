@@ -36,7 +36,7 @@ Host 端通过本机 `lark-cli`（飞书 CLI，需已登录授权）读取表格
 
 ## 检查更新
 
-标题旁显示当前插件版本号和「检查更新」按钮。插件打开时会检查 GitHub 仓库 `shuzitansuo/operation-dashboard` 的 `main` 分支；远端 `package.json` 版本更高时，按钮上出现红点。点击「检查更新」会下载并覆盖插件文件（不覆盖本机 `$DSH_HOME/marketing-dashboard/data.json` 和本地数据源覆盖配置），随后自动触发 DSH 热重载并刷新页面。
+标题旁显示当前插件版本号和「检查更新」按钮。插件打开时会检查 GitHub 仓库 `shuzitansuo/operation-dashboard` 的 `main` 分支，并每 5 分钟检查一次；远端 `package.json` 版本更高时，按钮上出现红点。点击「检查更新」会下载并覆盖插件文件（不覆盖本机 `$DSH_HOME/marketing-dashboard/data.json` 和本地数据源覆盖配置），随后自动触发 DSH 热重载并刷新页面。
 
 发版流程：修改 `package.json` 的 `version`，提交并推送到 `main`，其他人的看板下次检查更新时会出现红点。检查更新接口（仅本机回环访问）：
 - `GET /marketing-dashboard-api/update/check` — 检查远端版本

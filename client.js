@@ -1701,7 +1701,7 @@ window.__ModuleLoader__.load({
             })
         }
         check()
-        var timer = setInterval(check, 30 * 60 * 1000)
+        var timer = setInterval(check, 5 * 60 * 1000)
         return function () {
           cancelled = true
           clearInterval(timer)
