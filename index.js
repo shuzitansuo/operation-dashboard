@@ -114,8 +114,27 @@ function extractUpdateFilesFromArchive(archive) {
   return files
 }
 
+async function fetchLatestCommit() {
+  const url = `https://github.com/${UPDATE_REPO}/commits/${encodeURIComponent(UPDATE_BRANCH)}.atom`
+  const response = await fetch(url, {
+    headers: {
+      accept: 'application/atom+xml',
+      'cache-control': 'no-cache',
+    },
+    signal: AbortSignal.timeout(20 * 1000),
+  })
+  if (!response.ok) {
+    throw new Error(`GitHub 提交信息获取失败（${response.status}）`)
+  }
+  const text = await response.text()
+  const match = text.match(/Grit::Commit\/([0-9a-f]{40})/i)
+  if (!match) throw new Error('无法解析 GitHub 最新提交')
+  return match[1]
+}
+
 async function fetchRemoteBundle() {
-  const url = `https://codeload.github.com/${UPDATE_REPO}/tar.gz/refs/heads/${encodeURIComponent(UPDATE_BRANCH)}`
+  const commit = await fetchLatestCommit()
+  const url = `https://codeload.github.com/${UPDATE_REPO}/tar.gz/${commit}`
   const response = await fetch(url, {
     headers: {
       'user-agent': 'dsh-marketing-dashboard',
@@ -2093,6 +2112,7 @@ export {
   buildMembers,
   readSourcesConfig,
   compareVersions,
+  fetchLatestCommit,
   fetchRemotePackage,
   fetchRemoteBundle,
   writeUpdateFiles,
