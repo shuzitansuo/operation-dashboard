@@ -1,0 +1,5 @@
+# 营销看板：左侧面板入口 + 主区域数据看板。
+# 数据保存在 $DSH_HOME/marketing-dashboard/data.json（默认 ~/.dsh/marketing-dashboard/data.json）。
+- insert:
+    - id: marketing-dashboard
+      name: '@local/dsh-marketing-dashboard'

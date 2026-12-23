@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Marketing dashboard",
+    "description": "Open “Marketing dashboard” from the sidebar to see WeChat and Zhihu account metrics, per-post data, MoM/YoY comparisons, key findings and insight suggestions, plus member-level marketing data based on the author column. The host pulls two Feishu workbooks through lark-cli on a schedule (every 6 hours by default; override with MARKETING_SYNC_MINUTES) and the panel also has a “Sync now” button. Snapshots are stored locally at $DSH_HOME/marketing-dashboard/data.json. YoY needs about 12 months of accumulated snapshots, so it starts as a baseline only."
+  }
+}
