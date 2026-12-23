@@ -30,6 +30,14 @@ window.__ModuleLoader__.load({
       zh: {
         appTitle: "营销看板",
         dragHint: "拖动顶部移动窗口",
+        updateButton: "检查更新",
+        updateChecking: "检查中…",
+        updateInstalling: "更新中…",
+        updateUpToDate: "已是最新",
+        updateDone: "更新完成，正在加载…",
+        updateFailed: "更新失败",
+        updateError: "检查更新失败",
+        updateAvailable: "发现新版本 v{n}",
         subtitle: "公众号 · 知乎 · 内容数据与增长分析",
         navTitle: "营销看板",
         tabWechat: "公众号",
@@ -174,6 +182,14 @@ window.__ModuleLoader__.load({
       en: {
         appTitle: "Marketing dashboard",
         dragHint: "Drag the top to move the window",
+        updateButton: "Check for updates",
+        updateChecking: "Checking…",
+        updateInstalling: "Updating…",
+        updateUpToDate: "Up to date",
+        updateDone: "Updated, reloading…",
+        updateFailed: "Update failed",
+        updateError: "Update check failed",
+        updateAvailable: "New version v{n} available",
         subtitle: "WeChat & Zhihu · content data and growth analysis",
         navTitle: "Marketing dashboard",
         tabWechat: "WeChat",
@@ -1527,6 +1543,15 @@ window.__ModuleLoader__.load({
       var setConnectError = connectErrorState[1]
       var autoStartRef = useRef(false)
       var syncKickRef = useRef(false)
+      var updateState = useState(null)
+      var update = updateState[0]
+      var setUpdate = updateState[1]
+      var updateBusyState = useState("")
+      var updateBusy = updateBusyState[0]
+      var setUpdateBusy = updateBusyState[1]
+      var updateNoteState = useState(null)
+      var updateNote = updateNoteState[0]
+      var setUpdateNote = updateNoteState[1]
 
       useEffect(function () {
         var cancelled = false
@@ -1660,6 +1685,74 @@ window.__ModuleLoader__.load({
           })
       }
 
+      useEffect(function () {
+        var cancelled = false
+        function check() {
+          fetch(API_PATH + "/update/check", { headers: { accept: "application/json" } })
+            .then(function (res) {
+              return res.json().then(function (body) { return { ok: res.ok, body: body } })
+            })
+            .then(function (result) {
+              if (cancelled || !result.ok || !result.body || result.body.ok === false) return
+              setUpdate(result.body)
+            })
+            .catch(function () {
+              // background check failure stays silent
+            })
+        }
+        check()
+        var timer = setInterval(check, 30 * 60 * 1000)
+        return function () {
+          cancelled = true
+          clearInterval(timer)
+        }
+      }, [])
+
+      function installUpdate() {
+        if (updateBusy) return
+        setUpdateBusy("installing")
+        setUpdateNote(null)
+        fetch(API_PATH + "/update/install", {
+          method: "POST",
+          headers: { accept: "application/json" },
+        })
+          .then(function (res) {
+            return res.json().then(function (body) { return { ok: res.ok, body: body } })
+          })
+          .then(function (result) {
+            if (result.ok && result.body && result.body.ok) {
+              var body = result.body
+              setUpdate({
+                currentVersion: body.currentVersion,
+                latestVersion: body.latestVersion,
+                available: false,
+                repo: update && update.repo,
+              })
+              if (body.updated) {
+                setUpdateBusy("done")
+                setUpdateNote({ error: false, text: tr("updateDone") })
+                setTimeout(function () { window.location.reload() }, 2200)
+              } else {
+                setUpdateBusy("")
+                setUpdateNote({ error: false, text: tr("updateUpToDate") })
+              }
+            } else {
+              setUpdateBusy("")
+              setUpdateNote({
+                error: true,
+                text: (result.body && result.body.error) || tr("updateFailed"),
+              })
+            }
+          })
+          .catch(function (err) {
+            setUpdateBusy("")
+            setUpdateNote({
+              error: true,
+              text: (err && err.message) || tr("updateFailed"),
+            })
+          })
+      }
+
       var busy = syncing || !!(data && data.syncing)
       var lastSync = data && (data.lastSyncAt || data.fetchedAt) ? (data.lastSyncAt || data.fetchedAt) : null
       var syncInfo = lastSync ? tr("lastSync") + " " + fmtStamp(lastSync) : tr("neverSynced")
@@ -1670,6 +1763,15 @@ window.__ModuleLoader__.load({
       var readySyncing = !!(onboard && onboard.status === "ready" && !hasData && !serverError && !error)
       var hideSync = onboardingActive || readySyncing
       var alertMessage = hideSync ? null : error || serverError
+      var currentVersion = (update && update.currentVersion)
+        || (data && data.version)
+        || (onboard && onboard.version)
+        || "0.0.1"
+      var updateLabel = updateBusy === "installing"
+        ? tr("updateInstalling")
+        : updateBusy === "done"
+          ? tr("updateDone")
+          : tr("updateButton")
 
       var content
       if (data && !data.empty) {
@@ -1776,8 +1878,28 @@ window.__ModuleLoader__.load({
               h("div", { className: "mkt-title-line" },
                 h("span", { className: "mkt-drag-grip", "aria-hidden": true }, h(IconGrip, { size: 14 })),
                 h("h1", { className: "mkt-title" }, tr("appTitle")),
-                h("span", { className: "mkt-version" }, "v" + ((data && data.version) || (onboard && onboard.version) || "0.0.1"))
-              )
+                h("span", { className: "mkt-version" }, "v" + currentVersion),
+                h("button", {
+                  type: "button",
+                  className: "mkt-update-btn",
+                  disabled: updateBusy !== "",
+                  onClick: installUpdate,
+                  title: update && update.available
+                    ? tf("updateAvailable", { n: update.latestVersion })
+                    : tr("updateButton"),
+                },
+                  updateLabel,
+                  update && update.available && updateBusy !== "installing" && updateBusy !== "done"
+                    ? h("span", { className: "mkt-update-dot", "aria-hidden": true })
+                    : null
+                )
+              ),
+              updateNote
+                ? h("div", {
+                    className: "mkt-update-note" + (updateNote.error ? " is-error" : ""),
+                    role: "status",
+                  }, updateNote.text)
+                : null
             ),
             hideSync
               ? null
@@ -1820,10 +1942,17 @@ window.__ModuleLoader__.load({
       ".mkt-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;app-region:drag;-webkit-app-region:drag;cursor:grab;user-select:none}",
       ".mkt-header button,.mkt-header a{app-region:no-drag;-webkit-app-region:no-drag}",
       ".mkt-title-wrap{min-width:0}",
-      ".mkt-title-line{display:flex;align-items:center;gap:8px;min-width:0}",
+      ".mkt-title-line{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}",
       ".mkt-drag-grip{display:inline-flex;flex:none;color:var(--dsw-alias-label-caption,#8a8f98);opacity:.7}",
       ".mkt-title{margin:0;font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.25}",
       ".mkt-version{flex:none;white-space:nowrap;font-size:11px;line-height:1;font-weight:500;color:var(--dsw-alias-label-caption,#8a8f98);padding:3px 6px;border-radius:999px;background:var(--dsw-alias-bg-layer-2,#f2f3f5)}",
+      ".mkt-update-btn{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;height:22px;padding:0 7px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.1));background:transparent;color:var(--dsw-alias-label-secondary);font-size:11px;font-weight:500;line-height:1;font-family:inherit;cursor:pointer;white-space:nowrap;transition:background .15s ease,color .15s ease}",
+      ".mkt-update-btn:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04));color:var(--dsw-alias-label-primary)}",
+      ".mkt-update-btn:disabled{opacity:.6;cursor:default}",
+      ".mkt-update-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2f6fed);outline-offset:2px}",
+      ".mkt-update-dot{position:absolute;top:-2px;right:-2px;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-state-error-primary,#e5484d);box-shadow:0 0 0 2px var(--dsw-alias-bg-base,#fff)}",
+      ".mkt-update-note{margin-top:4px;font-size:11px;line-height:1.4;color:var(--dsw-alias-label-caption,#8a8f98)}",
+      ".mkt-update-note.is-error{color:var(--dsw-alias-state-error-primary,#e5484d)}",
       ".mkt-sub{margin:6px 0 0;color:var(--dsw-alias-label-secondary);font-size:13px}",
       ".mkt-header-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:4px}",
       ".mkt-syncinfo{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.4}",

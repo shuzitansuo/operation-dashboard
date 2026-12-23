@@ -34,6 +34,14 @@ Host 端通过本机 `lark-cli`（飞书 CLI，需已登录授权）读取表格
 - `GET /marketing-dashboard-api/onboarding?force=1` — 检测飞书 CLI/配置/授权状态
 - `POST /marketing-dashboard-api/onboarding/start` — 启动配置或授权流程
 
+## 检查更新
+
+标题旁显示当前插件版本号和「检查更新」按钮。插件打开时会检查 GitHub 仓库 `shuzitansuo/operation-dashboard` 的 `main` 分支；远端 `package.json` 版本更高时，按钮上出现红点。点击「检查更新」会下载并覆盖插件文件（不覆盖本机 `$DSH_HOME/marketing-dashboard/data.json` 和本地数据源覆盖配置），随后自动触发 DSH 热重载并刷新页面。
+
+发版流程：修改 `package.json` 的 `version`，提交并推送到 `main`，其他人的看板下次检查更新时会出现红点。检查更新接口（仅本机回环访问）：
+- `GET /marketing-dashboard-api/update/check` — 检查远端版本
+- `POST /marketing-dashboard-api/update/install` — 检查并自动安装新版
+
 ## 同步与存储
 
 - 默认每 **6 小时**自动同步一次（环境变量 `MARKETING_SYNC_MINUTES` 可改，最小 5 分钟）。启动后约 0.8 秒会做一次检查；页面打开时如数据未同步也会在后台触发。

@@ -17,6 +17,7 @@ import { constants, readFileSync } from 'node:fs'
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 /** Cordis plugin name shown in the loader tree. */
 export const name = 'marketing-dashboard'
@@ -31,6 +32,21 @@ const PLUGIN_VERSION = (() => {
     return '0.0.1'
   }
 })()
+const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
+const UPDATE_REPO = process.env.MARKETING_UPDATE_REPO || 'shuzitansuo/operation-dashboard'
+const UPDATE_BRANCH = process.env.MARKETING_UPDATE_BRANCH || 'main'
+const UPDATE_FILES = [
+  'package.json',
+  'index.js',
+  'client.js',
+  'cordis.patch.yml',
+  'icon.svg',
+  'README.md',
+  'sources.json',
+  'sources.example.json',
+  'locale/zh.json',
+  'locale/en.json',
+]
 const DEFAULT_SYNC_MINUTES = 360
 const SYNC_TICK_MS = 60 * 1000
 const RETRY_AFTER_FAILURE_MS = 2 * 60 * 1000
@@ -41,6 +57,88 @@ const HISTORY_KEEP_DAYS = 800
 const FEISHU_AUTH_SCOPES = 'sheets:spreadsheet:read wiki:node:read'
 
 const DAY_MS = 24 * 60 * 60 * 1000
+
+function compareVersions(a, b) {
+  function parts(value) {
+    const match = String(value ?? '').trim().replace(/^v/i, '')
+      .match(/^(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?$/)
+    if (!match) return null
+    return {
+      numbers: [Number(match[1]), Number(match[2] ?? 0), Number(match[3] ?? 0)],
+      pre: match[4] ?? '',
+    }
+  }
+  const pa = parts(a)
+  const pb = parts(b)
+  if (!pa || !pb) return 0
+  for (let i = 0; i < 3; i++) {
+    if (pa.numbers[i] !== pb.numbers[i]) return pa.numbers[i] > pb.numbers[i] ? 1 : -1
+  }
+  if (pa.pre === pb.pre) return 0
+  if (!pa.pre) return 1
+  if (!pb.pre) return -1
+  return pa.pre > pb.pre ? 1 : -1
+}
+
+async function fetchGithubFile(relPath) {
+  const encoded = relPath.split('/').map(encodeURIComponent).join('/')
+  const url = `https://api.github.com/repos/${UPDATE_REPO}/contents/${encoded}?ref=${encodeURIComponent(UPDATE_BRANCH)}`
+  const response = await fetch(url, {
+    headers: {
+      accept: 'application/vnd.github+json',
+      'user-agent': 'dsh-marketing-dashboard',
+      'x-github-api-version': '2022-11-28',
+    },
+    signal: AbortSignal.timeout(20 * 1000),
+  })
+  if (!response.ok) {
+    const rateLimited = response.status === 403 || response.status === 429
+    throw new Error(`GitHub API ${response.status}${rateLimited ? '（访问频率受限，请稍后再试）' : ''}`)
+  }
+  const body = await response.json()
+  if (!body || body.type !== 'file' || typeof body.content !== 'string') {
+    throw new Error(`无法读取远端文件：${relPath}`)
+  }
+  if (body.encoding !== 'base64') {
+    throw new Error(`远端文件内容编码不支持：${relPath}`)
+  }
+  return Buffer.from(body.content.replace(/\s/g, ''), body.encoding || 'base64').toString('utf8')
+}
+
+async function fetchRemotePackage() {
+  const text = await fetchGithubFile('package.json')
+  let manifest
+  try {
+    manifest = JSON.parse(text)
+  } catch {
+    throw new Error('远端 package.json 无法解析')
+  }
+  if (manifest?.name !== '@local/dsh-marketing-dashboard' || typeof manifest.version !== 'string' || !manifest.version) {
+    throw new Error('远端不是营销看板插件')
+  }
+  return { version: manifest.version, text }
+}
+
+async function downloadUpdateFiles(remoteText) {
+  const files = new Map([['package.json', remoteText]])
+  for (const relPath of UPDATE_FILES) {
+    if (relPath === 'package.json') continue
+    files.set(relPath, await fetchGithubFile(relPath))
+  }
+  return files
+}
+
+async function writeUpdateFiles(destDir, files) {
+  for (const [relPath, text] of files) {
+    const target = join(destDir, relPath)
+    await mkdir(dirname(target), { recursive: true })
+    await writeFile(`${target}.update.tmp`, text, 'utf8')
+  }
+  for (const relPath of files.keys()) {
+    const target = join(destDir, relPath)
+    await rename(`${target}.update.tmp`, target)
+  }
+}
 
 /**
  * Sources default to the bundled `sources.json`, overridden by
@@ -1423,6 +1521,67 @@ export function apply(ctx) {
     const intervalMs = intervalMinutes * 60 * 1000
     /** @type {Promise<unknown> | null} */
     let running = null
+    /** @type {Promise<unknown> | null} */
+    let updateTask = null
+
+    function reloadAfterUpdate() {
+      setTimeout(() => {
+        try {
+          ctx.inject(['hmr'], (scope) => {
+            scope.hmr.runExclusive(async () => {
+              await scope.hmr.reconcileProfile()
+            }).catch(error => {
+              console.error('marketing-dashboard: reload after update failed:', error?.message || error)
+            })
+          })
+        } catch (error) {
+          console.error('marketing-dashboard: reload after update unavailable:', error?.message || error)
+        }
+      }, 900)
+    }
+
+    async function checkUpdateStatus() {
+      const remote = await fetchRemotePackage()
+      return {
+        ok: true,
+        currentVersion: PLUGIN_VERSION,
+        latestVersion: remote.version,
+        available: compareVersions(remote.version, PLUGIN_VERSION) > 0,
+        repo: UPDATE_REPO,
+      }
+    }
+
+    function installUpdate() {
+      if (updateTask !== null) return updateTask
+      updateTask = (async () => {
+        const remote = await fetchRemotePackage()
+        const currentVersion = PLUGIN_VERSION
+        if (compareVersions(remote.version, currentVersion) <= 0) {
+          return {
+            ok: true,
+            updated: false,
+            currentVersion,
+            latestVersion: remote.version,
+            available: false,
+          }
+        }
+        const files = await downloadUpdateFiles(remote.text)
+        await writeUpdateFiles(PLUGIN_DIR, files)
+        reloadAfterUpdate()
+        return {
+          ok: true,
+          updated: true,
+          previousVersion: currentVersion,
+          currentVersion: remote.version,
+          latestVersion: remote.version,
+          available: false,
+          restarting: true,
+        }
+      })().finally(() => {
+        updateTask = null
+      })
+      return updateTask
+    }
 
     async function syncNow() {
       if (running !== null) return running
@@ -1750,6 +1909,40 @@ export function apply(ctx) {
       }
       const method = req.method ?? 'GET'
       const pathname = new URL(req.url ?? '/', 'http://x').pathname
+      if (pathname === `${API_PATH}/update/check`) {
+        if (method !== 'GET') {
+          res.writeHead(405, { allow: 'GET' })
+          res.end()
+          return
+        }
+        try {
+          sendJson(res, 200, await checkUpdateStatus())
+        } catch (error) {
+          sendJson(res, 502, {
+            ok: false,
+            currentVersion: PLUGIN_VERSION,
+            error: String(error?.message || error || '检查更新失败'),
+          })
+        }
+        return
+      }
+      if (pathname === `${API_PATH}/update/install`) {
+        if (method !== 'POST') {
+          res.writeHead(405, { allow: 'POST' })
+          res.end()
+          return
+        }
+        try {
+          sendJson(res, 200, await installUpdate())
+        } catch (error) {
+          sendJson(res, 502, {
+            ok: false,
+            currentVersion: PLUGIN_VERSION,
+            error: String(error?.message || error || '更新失败'),
+          })
+        }
+        return
+      }
       if (pathname === `${API_PATH}/onboarding`) {
         if (method !== 'GET') {
           res.writeHead(405, { allow: 'GET' })
@@ -1879,4 +2072,8 @@ export {
   signatureOf,
   buildMembers,
   readSourcesConfig,
+  compareVersions,
+  fetchRemotePackage,
+  downloadUpdateFiles,
+  writeUpdateFiles,
 }
