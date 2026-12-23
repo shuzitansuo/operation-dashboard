@@ -30,6 +30,7 @@ window.__ModuleLoader__.load({
       zh: {
         appTitle: "营销看板",
         dragHint: "拖动顶部移动窗口",
+        versionLabel: "插件版本",
         updateButton: "检查更新",
         updateChecking: "检查中…",
         updateInstalling: "更新中…",
@@ -182,6 +183,7 @@ window.__ModuleLoader__.load({
       en: {
         appTitle: "Marketing dashboard",
         dragHint: "Drag the top to move the window",
+        versionLabel: "Plugin version",
         updateButton: "Check for updates",
         updateChecking: "Checking…",
         updateInstalling: "Updating…",
@@ -1877,7 +1879,7 @@ window.__ModuleLoader__.load({
               h("div", { className: "mkt-title-line" },
                 h("span", { className: "mkt-drag-grip", "aria-hidden": true }, h(IconGrip, { size: 14 })),
                 h("h1", { className: "mkt-title" }, tr("appTitle")),
-                h("span", { className: "mkt-version" }, "v" + currentVersion),
+                h("span", { className: "mkt-version", title: tr("versionLabel") }, "v" + currentVersion),
                 h("button", {
                   type: "button",
                   className: "mkt-update-btn",
