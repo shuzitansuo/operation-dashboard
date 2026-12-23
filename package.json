@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-marketing-dashboard",
-  "version": "0.0.12",
+  "version": "0.0.13",
   "private": true,
   "description": "营销看板：定期同步飞书表格中的公众号与知乎数据，展示账号指标、每篇文章数据、环比/同比、增长点与分析建议。",
   "type": "module",

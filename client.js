@@ -1902,6 +1902,7 @@ window.__ModuleLoader__.load({
       }
 
       return h("div", { className: "mkt-root" },
+        h("div", { className: "mkt-top-drag", "aria-hidden": true }),
         h("div", { className: "mkt-page" },
           h("header", { className: "mkt-header", title: tr("dragHint") },
             h("div", { className: "mkt-title-wrap" },
@@ -1968,7 +1969,8 @@ window.__ModuleLoader__.load({
     var CSS = [
       ".mkt-root{box-sizing:border-box;height:100%;min-height:100%;overflow:auto;padding:0 32px 48px;background:var(--dsw-alias-bg-base,#fff);color:var(--dsw-alias-label-primary,#1c1e21);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased}",
       ".mkt-root *{box-sizing:border-box}",
-      ".mkt-page{max-width:1180px;margin:0 auto;padding:30px 0 8px}",
+      ".mkt-top-drag{height:30px;margin:0 -32px;app-region:drag;-webkit-app-region:drag;cursor:grab;user-select:none}",
+      ".mkt-page{max-width:1180px;margin:0 auto;padding:0 0 8px}",
       ".mkt-header{display:flex;align-items:flex-start;justify-content:space-between;gap:16px 24px;flex-wrap:wrap;app-region:drag;-webkit-app-region:drag;cursor:grab;user-select:none}",
       ".mkt-header button,.mkt-header a{app-region:no-drag;-webkit-app-region:no-drag}",
       ".mkt-title-wrap{min-width:0}",
@@ -2170,7 +2172,7 @@ window.__ModuleLoader__.load({
       ".mkt-onboard-link{text-decoration:none}",
       ".mkt-onboard-error{font-size:12.5px;color:var(--dsw-alias-state-error-primary,#e5484d);margin:0;max-width:420px;line-height:1.6;word-break:break-word}",
       "@media (prefers-reduced-motion:reduce){.mkt-spin{animation:none}}",
-      "@media (max-width:720px){.mkt-root{padding:0 16px 36px}.mkt-title{font-size:22px}.mkt-page{padding-top:22px}.mkt-member-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-onboard{padding:26px 0}.mkt-onboard-card{padding:28px 20px}}",
+      "@media (max-width:720px){.mkt-root{padding:0 16px 36px}.mkt-top-drag{height:22px;margin:0 -16px}.mkt-title{font-size:22px}.mkt-member-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mkt-onboard{padding:26px 0}.mkt-onboard-card{padding:28px 20px}}",
     ].join("\n")
 
     /* ------------------------------------------------------------------ *
