@@ -25,6 +25,35 @@ window.__ModuleLoader__.load({
     var ZHIHU_SOFT = "#9db3d6"
     var TYPE_COLORS = ["#2f6fed", "#12a594", "#7c5cff", "#e08a1e"]
     var MEMBER_COLORS = ["#2f6fed", "#1f9d55", "#7c5cff", "#e08a1e", "#12a594", "#64748b"]
+    var INSIGHT_SHORT = {
+      "标题结构": "数字+疑问标题，拉高打开率。",
+      "触达渠道": "公众号消息和推荐为主，裂变弱。",
+      "互动话题": "AI数字员工话题可做系列。",
+      "发布节奏": "同日两篇间隔1小时，建议错峰。",
+      "留言引导": "三期仅1条留言，文末加开放提问。",
+      "数据复核": "最新篇仅2.5小时，24小时后再复核。",
+      "回答是主力": "贡献88%阅读，优先做高关注问答。",
+      "收藏率偏低": "内容偏工具型，结尾多抛开放问题。",
+      "标题规律": "多用复盘、失败类强好奇标题。",
+      "近期冷启动": "近期有回升，靠热榜问题破圈。",
+      "关注转化弱": "转关注仅0.6%，强化人设系列化。",
+      "零视频零转发": "转发为0，加可截图结论卡片。",
+    }
+
+    function shortInsight(item) {
+      var title = item && item.title ? String(item.title).trim() : ""
+      if (Object.prototype.hasOwnProperty.call(INSIGHT_SHORT, title)) return INSIGHT_SHORT[title]
+      var text = item && item.text ? String(item.text).trim() : ""
+      if (!text) return ""
+      var parts = text.split(/[。！？；]/).map(function (part) { return part.trim() }).filter(Boolean)
+      for (var i = parts.length - 1; i >= 0; i--) {
+        if (/(建议|应|需|可|优先|复制|拉高|错峰|强化|加|抛|破圈|复核|系列)/.test(parts[i]) && parts[i].length <= 30) {
+          return parts[i] + "。"
+        }
+      }
+      var first = parts[0] || text
+      return first.length > 30 ? first.slice(0, 29) + "…" : first + "。"
+    }
 
     var DICTS = {
       zh: {
@@ -779,8 +808,8 @@ window.__ModuleLoader__.load({
                 return h("div", { className: "mkt-insight", key: String(item.index || index) + "-" + index },
                   h("span", { className: "mkt-insight-num" }, String(item.index || index + 1)),
                   h("div", { className: "mkt-insight-body" },
-                    h("div", { className: "mkt-insight-title" }, item.title || ""),
-                    item.text ? h("div", { className: "mkt-insight-text" }, item.text) : null
+                    item.title ? h("span", { className: "mkt-insight-title" }, item.title + "：") : null,
+                    h("span", { className: "mkt-insight-text" }, shortInsight(item))
                   )
                 )
               })
@@ -2075,9 +2104,9 @@ window.__ModuleLoader__.load({
       ".mkt-insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:9px}",
       ".mkt-insight{display:flex;gap:9px;padding:11px 12px;border-radius:11px;background:var(--dsw-alias-bg-layer-2,#f2f3f5);min-width:0}",
       ".mkt-insight-num{flex:none;width:20px;height:20px;border-radius:6px;background:var(--dsw-alias-bg-layer-1,#fff);border:1px solid var(--dsw-alias-border-l1,rgba(0,0,0,.08));display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:600;color:var(--dsw-alias-label-secondary);margin-top:1px}",
-      ".mkt-insight-body{min-width:0}",
-      ".mkt-insight-title{font-size:12.5px;font-weight:600;line-height:1.4}",
-      ".mkt-insight-text{margin-top:2px;font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.65;word-break:break-word}",
+      ".mkt-insight-body{min-width:0;font-size:12px;line-height:1.5;word-break:break-word}",
+      ".mkt-insight-title{font-weight:600}",
+      ".mkt-insight-text{color:var(--dsw-alias-label-secondary)}",
       ".mkt-members{margin-top:26px}",
       ".mkt-member-summary{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 14px;margin:-2px 0 12px;font-size:12px;color:var(--dsw-alias-label-secondary)}",
       ".mkt-member-summary-main{font-weight:600;color:var(--dsw-alias-label-primary)}",
