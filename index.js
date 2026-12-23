@@ -43,10 +43,9 @@ const FEISHU_AUTH_SCOPES = 'sheets:spreadsheet:read wiki:node:read'
 const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
- * Data sources are provided by the local user, never committed to the repo.
- * Configure `$DSH_HOME/marketing-dashboard/sources.json` (see sources.example.json)
- * or pass the same JSON through MARKETING_SOURCES_JSON. Sheet IDs are optional
- * when the workbook-info lookup can find sheets by name.
+ * Sources default to the bundled `sources.json`, overridden by
+ * `$DSH_HOME/marketing-dashboard/sources.json` or MARKETING_SOURCES_JSON.
+ * Sheet IDs are optional when the workbook-info lookup can find sheets by name.
  */
 const SOURCE_DEFAULTS = [
   {
@@ -90,10 +89,20 @@ function readSourcesConfig() {
       raw = readFileSync(file, 'utf8')
       origin = file
     } catch (error) {
-      if (/** @type {{ code?: unknown }} */ (error).code !== 'ENOENT') {
+      if (/** @type {{ code?: unknown }} */ (error).code === 'ENOENT') {
+        try {
+          raw = readFileSync(new URL('./sources.json', import.meta.url), 'utf8')
+          origin = 'bundled sources.json'
+        } catch (bundledError) {
+          if (/** @type {{ code?: unknown }} */ (bundledError).code !== 'ENOENT') {
+            console.error('marketing-dashboard: reading bundled sources.json failed:', bundledError)
+          }
+          return []
+        }
+      } else {
         console.error('marketing-dashboard: reading sources.json failed:', error)
+        return []
       }
-      return []
     }
   }
 
@@ -1313,7 +1322,7 @@ async function fetchSnapshot() {
     return !source || !source.spreadsheetToken || /^(<|REPLACE_)/i.test(source.spreadsheetToken)
   })
   if (missing.length > 0) {
-    throw new Error('数据源配置不完整：请在 $DSH_HOME/marketing-dashboard/sources.json 中配置公众号和知乎表格（参考 sources.example.json）后再同步')
+    throw new Error('数据源配置不完整：请在 sources.json 或 $DSH_HOME/marketing-dashboard/sources.json 中配置公众号和知乎表格（参考 sources.example.json）后再同步')
   }
   const sources = ['wechat', 'zhihu'].map(platform => SOURCES.find(item => item.platform === platform))
   const results = await Promise.all(sources.map(source => loadPlatform(cli, source)))

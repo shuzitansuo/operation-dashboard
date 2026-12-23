@@ -1,0 +1,26 @@
+[
+  {
+    "platform": "wechat",
+    "label": "公众号",
+    "url": "https://xvvk1hxjtur.feishu.cn/wiki/CYlIwnT3GiWBi5kVFnRcXId1nih?sheet=U2TVZH",
+    "spreadsheetToken": "A3adshsTHhT7eqt26ebcRoUGnkc",
+    "sheetNames": {
+      "posts": "公众号",
+      "overview": "公众号-账号概览",
+      "insights": "公众号-分析洞察"
+    },
+    "sheetIds": { "posts": "f53b5d", "overview": "U2TVZH", "insights": "u1vCYz" }
+  },
+  {
+    "platform": "zhihu",
+    "label": "知乎",
+    "url": "https://xvvk1hxjtur.feishu.cn/wiki/EM2MwfmrOimX4lk9imdcN4TXnCc",
+    "spreadsheetToken": "DbXcsjoqbhNljltC4QBcrllSnEb",
+    "sheetNames": {
+      "posts": "知乎",
+      "overview": "知乎-账号概览",
+      "insights": "知乎-分析洞察"
+    },
+    "sheetIds": { "posts": "nP2GII", "overview": "Uj9462", "insights": "6xqSsg" }
+  }
+]

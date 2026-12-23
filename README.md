@@ -2,7 +2,7 @@
 
 一个 DSH 插件：在左侧栏打开「营销看板」，集中查看**公众号**与**知乎**的数据，包括账号指标、每篇文章数据、环比/同比、顶部建议，并可按表格「作者」列查看每位团队成员的营销数据。首次使用会在看板内引导完成飞书 CLI 配置与授权，授权成功后自动同步。
 
-仓库不包含任何真实飞书工作簿链接、表格 token、账号数据或个人信息。数据源通过本机配置文件提供。
+仓库自带 `sources.json`（含两个飞书工作簿的链接和表格标识），插件安装后默认使用它，同事授权飞书后即可自动同步。该文件请只在内部仓库共享。
 
 ## 数据来源
 
@@ -15,12 +15,11 @@ Host 端通过本机 `lark-cli`（飞书 CLI，需已登录授权）读取表格
 
 ## 配置数据源
 
-1. 把 `sources.example.json` 复制到 `$DSH_HOME/marketing-dashboard/sources.json`（默认 `~/.dsh/marketing-dashboard/sources.json`）。
-2. 填入两个平台的 `spreadsheetToken` 和 `sheetNames`；`url` 是可选的页脚来源链接，`sheetIds` 可选（`workbook-info` 能按表名找到时不需要）。
-3. 也可以把同结构的 JSON 放到环境变量 `MARKETING_SOURCES_JSON` 中（优先于配置文件）。
-4. 修改配置后重载 DSH 插件。
-
-示例文件使用 `REPLACE_*` 占位符；同步前必须把平台信息补全。未配置完整时，面板会提示数据源配置不完整。
+1. 默认使用仓库自带的 `sources.json`，无需额外配置。
+2. 如需更换工作簿，可直接修改仓库 `sources.json`；也可以把同结构文件放到 `$DSH_HOME/marketing-dashboard/sources.json`（默认 `~/.dsh/marketing-dashboard/sources.json`），它会覆盖内置配置。
+3. 环境变量 `MARKETING_SOURCES_JSON` 优先级最高，可传整段 JSON。
+4. `sources.example.json` 是空白模板，使用 `REPLACE_*` 占位符；同步前必须把平台信息补全。未配置完整时，面板会提示数据源配置不完整。
+5. 修改配置后重载 DSH 插件。
 
 ## 首次使用（飞书授权引导）
 
