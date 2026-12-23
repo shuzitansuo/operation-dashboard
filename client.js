@@ -1400,7 +1400,6 @@ window.__ModuleLoader__.load({
                       return h("tr", { key: post.platform + "|" + row.member.key + "|" + post.key + "|" + index },
                         h("td", { className: "mkt-nowrap" },
                           h("span", { className: "mkt-member-tag" },
-                            h("span", { className: "mkt-member-dot", style: { background: row.color } }),
                             row.member.name || tr("memberUnassigned")
                           )
                         ),
@@ -2108,7 +2107,6 @@ window.__ModuleLoader__.load({
       ".mkt-member-advice-text{min-width:0;color:var(--dsw-alias-label-secondary);word-break:break-word}",
       ".mkt-table-members{min-width:880px}",
       ".mkt-member-tag{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap}",
-      ".mkt-member-dot{width:7px;height:7px;border-radius:50%;flex:none}",
       ".mkt-platform-tag{font-size:11.5px;font-weight:500}",
       ".mkt-platform-tag.wechat{color:var(--dsw-alias-state-success-primary,#1f9d55)}",
       ".mkt-platform-tag.zhihu{color:var(--dsw-alias-brand-primary,#2f6fed)}",
